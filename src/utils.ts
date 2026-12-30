@@ -9,6 +9,16 @@ import { Locale } from './sdk/Locale';
 
 import { AllContextKeys } from './context/keys/AllContextKeys';
 
+const HOST_DOMAINS = ['outreach.io', 'outreach-staging.com', 'outreach-dev.com'];
+
+const parseUrl = (url: string): URL | null => {
+  try {
+    return new URL(url);
+  } catch (e) {
+    return null;
+  }
+};
+
 export class utils {
   /**
    * Tokenize url by replacing all token placeholders with matching context params.
@@ -75,8 +85,10 @@ export class utils {
     if (!origin) {
       return false;
     }
+    const url = parseUrl(origin);
     const valid =
-      origin.endsWith('outreach.io') || origin.endsWith('outreach-staging.com') || origin.endsWith('outreach-dev.com');
+      url?.protocol === 'https:' &&
+      HOST_DOMAINS.some((domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`));
 
     if (!valid) {
       logger.current.log({
@@ -93,7 +105,8 @@ export class utils {
   };
 
   public static validConnectOrigin = (origin: string): boolean => {
-    if (!origin) {
+    // sandboxed frames and custom-scheme redirect uris all share the opaque "null" origin
+    if (!origin || origin === 'null') {
       return false;
     }
 
@@ -112,7 +125,11 @@ export class utils {
       return false;
     }
 
-    return true;
+    if (origin === window.location.origin) {
+      return true;
+    }
+
+    return !!runtime.application.api.redirectUris?.some((uri) => parseUrl(uri)?.origin === origin);
   };
 
   public static objectValues = (data: any) => {

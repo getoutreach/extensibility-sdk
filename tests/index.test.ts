@@ -44,11 +44,11 @@ describe('sdk tests', () => {
       runtime.application = {
         api: {
           client: { id: '' },
-          redirectUris: [],
+          redirectUris: ['https://auth.addon.example/callback', 'customscheme:callback', 'not a url'],
           scopes: [],
         },
       } as any;
-      runtime.origin = 'test.outreach.io';
+      runtime.origin = 'https://test.outreach.io';
       sdk = new ExtensibilitySdk();
       sdk.init();
     });
@@ -99,6 +99,24 @@ describe('sdk tests', () => {
       });
     });
 
+    describe('INIT', () => {
+      it.each([
+        ['https://test.outreach.io', true],
+        ['https://auth.addon.example', false],
+        ['https://addon.example', false],
+        ['https://other.example', false],
+      ])('from %s is accepted: %s', (origin, accepted) => {
+        runtime.authorizationHost = 'https://initial.example';
+        const message = new InitMessage();
+        message.application = new Application();
+        message.application.store = new ManifestStore();
+        message.authorizationHost = 'https://updated.example';
+        handleMessage(message, origin);
+
+        expect(runtime.authorizationHost).toBe(accepted ? 'https://updated.example' : 'https://initial.example');
+      });
+    });
+
     describe('OAUTH_DIALOG_COMPLETED', () => {
       let authPromise: Promise<string | null>;
       beforeEach(() => {
@@ -120,12 +138,32 @@ describe('sdk tests', () => {
 
         await expect(authPromise).rejects.toEqual({ message: undefined, result: '401' });
       });
+
+      it.each(['https://auth.addon.example', 'https://addon.example'])('is accepted from %s', async (origin) => {
+        const message = new OAuthDialogCompletedMessage();
+        message.result = '200';
+        handleMessage(message, origin);
+
+        await expect(authPromise).resolves.toBe('200');
+      });
+
+      it.each(['https://other.example', 'null'])('is ignored from %s', async (origin) => {
+        const ignored = new OAuthDialogCompletedMessage();
+        ignored.result = '200';
+        handleMessage(ignored, origin);
+
+        const fromHost = new OAuthDialogCompletedMessage();
+        fromHost.result = '401';
+        handleMessage(fromHost);
+
+        await expect(authPromise).rejects.toEqual({ message: undefined, result: '401' });
+      });
     });
 
-    const handleMessage = (message: Message) => {
+    const handleMessage = (message: Message, origin = 'https://test.outreach.io') => {
       const eventMessage: any = {
         data: JSON.stringify(message),
-        origin: 'test.outreach.io',
+        origin,
       };
 
       if (typeof messageHandler !== 'function') {

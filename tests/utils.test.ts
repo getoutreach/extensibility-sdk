@@ -73,6 +73,29 @@ describe('parmeterization tests', () => {
   });
 });
 
+describe('validHostOrigin tests', () => {
+  test.each([
+    'https://outreach.io',
+    'https://app1a.outreach.io',
+    'https://web.outreach-staging.com',
+    'https://bento1a.outreach-dev.com',
+  ])('accepts %s', (origin) => {
+    expect(utils.validHostOrigin(origin)).toBe(true);
+  });
+
+  test.each([
+    '',
+    'null',
+    'app1a.outreach.io',
+    'http://app1a.outreach.io',
+    'https://notoutreach.io',
+    'https://not-outreach-staging.com',
+    'https://outreach.io.example.com',
+  ])('rejects "%s"', (origin) => {
+    expect(utils.validHostOrigin(origin)).toBe(false);
+  });
+});
+
 describe('getUrlDomain tests', () => {
   test('url without the port will be stripped to domain', () => {
     const url = new URL('https://someurl.com/test');

@@ -758,6 +758,17 @@ export class ExtensibilitySdk {
       return null;
     }
 
+    if (!hostOrigin && hostMessage.type !== MessageType.OAUTH_DIALOG_COMPLETED) {
+      logger.current.log({
+        origin: EventOrigin.ADDON,
+        type: EventType.INTERNAL,
+        level: LogLevel.Trace,
+        message: '[CXT][AddonSdk]::getAddonMessage - message type is accepted only from host',
+        context: [messageEvent.origin, hostMessage.type],
+      });
+      return null;
+    }
+
     if (!runtime.origin) {
       const initializedOrigin = this.initializeOrigin(hostMessage, messageEvent);
       if (!initializedOrigin) {
